@@ -3,7 +3,9 @@ import { api } from '../ui/messaging';
 import { BackgroundState, Transaction } from '../lib/types';
 import { formatCents } from '../lib/money';
 import {
+  byCategory,
   dailySeries,
+  filterLastDays,
   merchantBreakdown,
   monthlySeries,
   summarize,
@@ -13,12 +15,18 @@ import { Settings } from './Settings';
 import { transactionsToCsv, downloadCsv } from '../ui/csv';
 import { formatDateKeyLong, formatTime, monthLabel, relativeTime } from '../ui/format';
 
-type Tab = 'overview' | 'transactions' | 'settings';
+type Tab = 'overview' | 'insights' | 'transactions' | 'settings';
+
+function initialTab(): Tab {
+  if (location.hash === '#settings') return 'settings';
+  if (location.hash === '#insights') return 'insights';
+  return 'overview';
+}
 
 export function Dashboard() {
   const [state, setState] = useState<BackgroundState | null>(null);
   const [txns, setTxns] = useState<Transaction[]>([]);
-  const [tab, setTab] = useState<Tab>(location.hash === '#settings' ? 'settings' : 'overview');
+  const [tab, setTab] = useState<Tab>(initialTab());
 
   async function reload() {
     const [s, t] = await Promise.all([api.getState(), api.getTransactions()]);
@@ -51,7 +59,7 @@ export function Dashboard() {
             </div>
           </div>
           <nav className="flex items-center gap-1">
-            {(['overview', 'transactions', 'settings'] as Tab[]).map((t) => (
+            {(['overview', 'insights', 'transactions', 'settings'] as Tab[]).map((t) => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
@@ -71,6 +79,7 @@ export function Dashboard() {
 
       <main className="mx-auto max-w-6xl px-6 py-6">
         {tab === 'overview' && <Overview txns={txns} />}
+        {tab === 'insights' && <Insights txns={txns} />}
         {tab === 'transactions' && <Transactions txns={txns} />}
         {tab === 'settings' && <Settings state={state} reload={reload} />}
       </main>
@@ -134,6 +143,70 @@ function Overview({ txns }: { txns: Transaction[] }) {
               </li>
             ))}
           </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SpendBars({
+  rows,
+}: {
+  rows: Array<{ label: string; cents: number; count: number }>;
+}) {
+  const max = Math.max(1, ...rows.map((r) => r.cents));
+  return (
+    <ul className="space-y-3">
+      {rows.map((r) => (
+        <li key={r.label} className="flex items-center gap-3">
+          <span className="w-44 shrink-0 truncate text-sm font-medium" title={r.label}>
+            {r.label}
+          </span>
+          <div className="h-3 flex-1 overflow-hidden rounded-full bg-ink-100">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600"
+              style={{ width: `${(r.cents / max) * 100}%` }}
+            />
+          </div>
+          <span className="w-24 shrink-0 text-right text-sm font-semibold">
+            {formatCents(r.cents)}
+          </span>
+          <span className="w-10 shrink-0 text-right text-xs text-ink-400">{r.count}×</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Insights({ txns }: { txns: Transaction[] }) {
+  const recent = useMemo(() => filterLastDays(txns, 30), [txns]);
+  const categories = useMemo(() => byCategory(recent), [recent]);
+  const merchants = useMemo(() => merchantBreakdown(recent), [recent]);
+  const total = useMemo(() => merchants.reduce((s, m) => s + m.cents, 0), [merchants]);
+
+  return (
+    <div className="space-y-6">
+      <div className="card p-5">
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold">Spending by category · last 30 days</h2>
+          <span className="text-xs text-ink-400">{formatCents(total)} total</span>
+        </div>
+        {categories.length === 0 ? (
+          <p className="py-10 text-center text-sm text-ink-400">No purchases in the last 30 days.</p>
+        ) : (
+          <SpendBars rows={categories.map((c) => ({ label: c.category, cents: c.cents, count: c.count }))} />
+        )}
+      </div>
+
+      <div className="card p-5">
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold">Spending by merchant · last 30 days</h2>
+          <span className="text-xs text-ink-400">{formatCents(total)} total</span>
+        </div>
+        {merchants.length === 0 ? (
+          <p className="py-10 text-center text-sm text-ink-400">No purchases in the last 30 days.</p>
+        ) : (
+          <SpendBars rows={merchants.map((m) => ({ label: m.merchant, cents: m.cents, count: m.count }))} />
         )}
       </div>
     </div>

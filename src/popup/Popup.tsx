@@ -162,11 +162,17 @@ export function Popup() {
             </span>
           </div>
 
+          <button
+            className="btn-primary w-full"
+            onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html#insights') })}
+          >
+            Expanded view
+          </button>
           <div className="grid grid-cols-2 gap-2">
             <button className="btn-ghost" disabled={busy} onClick={() => withBusy(api.syncNow)}>
               {busy ? 'Syncing…' : 'Sync Now'}
             </button>
-            <button className="btn-primary" onClick={openDashboard}>
+            <button className="btn-ghost" onClick={openDashboard}>
               View all
             </button>
           </div>

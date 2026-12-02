@@ -1,4 +1,6 @@
 import { Transaction } from './types';
+import { Category } from './ai/categories';
+import { categorizeMerchant } from './ai/keywordCategorizer';
 
 export function isPurchase(t: Transaction): boolean {
   return t.type === 'purchase';
@@ -70,10 +72,43 @@ export function summarize(transactions: Transaction[], ref = new Date()): Summar
   };
 }
 
+/** Keep only transactions within the last `days` calendar days ending `ref` (inclusive). */
+export function filterLastDays(
+  transactions: Transaction[],
+  days: number,
+  ref = new Date(),
+): Transaction[] {
+  const cutoff = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - (days - 1));
+  const cutoffKey = toLocalDateKey(cutoff);
+  return transactions.filter((t) => t.date >= cutoffKey);
+}
+
 export interface MerchantSpend {
   merchant: string;
   cents: number;
   count: number;
+}
+
+export interface CategorySpend {
+  category: Category;
+  cents: number;
+  count: number;
+}
+
+/**
+ * Group purchase spend by category using the deterministic keyword categorizer.
+ * Pure + computed on read (no persistence); sorted high → low.
+ */
+export function byCategory(transactions: Transaction[]): CategorySpend[] {
+  const map = new Map<Category, CategorySpend>();
+  for (const t of transactions.filter(isPurchase)) {
+    const category = categorizeMerchant(t.merchant);
+    const entry = map.get(category) ?? { category, cents: 0, count: 0 };
+    entry.cents += t.amountCents;
+    entry.count += 1;
+    map.set(category, entry);
+  }
+  return [...map.values()].sort((a, b) => b.cents - a.cents);
 }
 
 export function merchantBreakdown(transactions: Transaction[]): MerchantSpend[] {
