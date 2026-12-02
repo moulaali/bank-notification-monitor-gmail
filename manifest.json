@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Chase Transaction Monitor",
+  "version": "1.0.0",
+  "description": "Monitors Gmail for Chase credit card transaction alerts and surfaces near-real-time spending with desktop notifications.",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Chase Monitor",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "permissions": ["identity", "alarms", "notifications", "storage", "offscreen"],
+  "host_permissions": ["https://www.googleapis.com/", "https://gmail.googleapis.com/"],
+  "oauth2": {
+    "client_id": "976911254154-71kipjlutst69trsv6pdr7h5657c38o1.apps.googleusercontent.com",
+    "scopes": ["https://www.googleapis.com/auth/gmail.readonly"]
+  }
+}
